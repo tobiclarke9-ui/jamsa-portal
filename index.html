@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="JAMSA">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1B191A">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>JAMSA</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  html, body { margin: 0; height: 100%; background: #1B191A; overflow: hidden; }
+  #portal { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity .35s ease; background: #EDF1EA;
+    padding-top: env(safe-area-inset-top); box-sizing: border-box; background-color: #1B191A; }
+  #portal.ready { opacity: 1; }
+  #door { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #1B191A; transition: opacity .35s ease; z-index: 2; }
+  #door.gone { opacity: 0; pointer-events: none; }
+  .in { display: flex; flex-direction: column; align-items: center; gap: 18px; font-family: -apple-system, system-ui, sans-serif; color: #FFFFFF; text-align: center; padding: 24px; }
+  .ic { width: 112px; height: 112px; border-radius: 26px; animation: bob 2.4s ease-in-out infinite; }
+  .bar { display: flex; width: 120px; height: 4px; border-radius: 2px; overflow: hidden; }
+  .bar i { flex: 1; } .bar i:nth-child(1) { background: #009B3A; } .bar i:nth-child(2) { background: #FED100; } .bar i:nth-child(3) { background: #111111; }
+  .msg { font-size: 14px; color: #C9D2CC; max-width: 280px; line-height: 1.4; display: none; }
+  .msg a { color: #9FD6A9; font-weight: 700; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+  @media (prefers-reduced-motion: reduce) { .ic { animation: none; } }
+  #pushBar { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 86px); margin: 0 auto; max-width: 420px; z-index: 5;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px; box-sizing: border-box;
+    background: #1B191A; color: #fff; border: 2px solid #238A3A; border-radius: 20px; padding: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.45);
+    font-family: -apple-system, system-ui, sans-serif; font-size: 15px;
+    transform: translateY(40px); opacity: 0; pointer-events: none; transition: transform .35s ease, opacity .35s ease; }
+  #pushBar.on { transform: translateY(0); opacity: 1; pointer-events: auto; }
+  #pushBar #pushTxt { flex: 1 1 100%; line-height: 1.35; font-weight: 600; }
+  #pushGo { flex: 1; background: #238A3A; color: #fff; border: 0; border-radius: 14px; padding: 13px 12px; min-height: 48px; font-weight: 700; font-size: 16px; font-family: inherit; }
+  #pushX { background: #2C2A2B; color: #C9D2CC; border: 0; border-radius: 14px; font-size: 15px; padding: 13px 14px; min-height: 48px; font-family: inherit; }
+</style>
+</head>
+<body>
+  <div id="door">
+    <div class="in">
+      <img class="ic" src="apple-touch-icon.png" alt="UF JAMSA">
+      <div class="bar"><i></i><i></i><i></i></div>
+      <div class="msg" id="msg">Taking a while? <a id="direct" href="#">Open the portal directly</a></div>
+    </div>
+  </div>
+  <iframe id="portal" title="JAMSA Leadership Portal" allow="camera; clipboard-write"></iframe>
+  <script>
+    (function () {
+      // JAMSA Leadership Portal (Google Apps Script web app)
+      var EXEC = 'https://script.google.com/macros/s/AKfycby_IliSkgWu9XjSqcBtinvP34pM6-Rn711uDTFCpwWqqWiV_lI_j7fDVKtjqexYqwzhjg/exec';
+      var frame = document.getElementById('portal'), door = document.getElementById('door');
+      document.getElementById('direct').href = EXEC;
+      var shown = false;
+      function reveal() { if (shown) return; shown = true; frame.classList.add('ready'); door.classList.add('gone'); }
+      frame.addEventListener('load', function () { setTimeout(reveal, 400); });
+      setTimeout(function () { if (!shown) document.getElementById('msg').style.display = 'block'; }, 9000);
+      frame.src = EXEC + (location.search || '');
+    })();
+  </script>
+  <div id="pushBar" role="dialog" aria-live="polite">
+    <span id="pushTxt">🔔 Get reminders + updates</span>
+    <button id="pushGo">Turn on notifications</button>
+    <button id="pushX">Not now</button>
+  </div>
+  <script>
+    (function () {
+      // ---- push notifications (lives on this page; the portal inside the frame can't do it) ----
+      var EXEC = 'https://script.google.com/macros/s/AKfycby_IliSkgWu9XjSqcBtinvP34pM6-Rn711uDTFCpwWqqWiV_lI_j7fDVKtjqexYqwzhjg/exec';
+      var bar = document.getElementById('pushBar'), txt = document.getElementById('pushTxt'), go = document.getElementById('pushGo');
+      var token = '', key = '', reg = null;
+      var can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+      var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+      var ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+      function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
+      function b64(bytes) { var s = ''; new Uint8Array(bytes).forEach(function (b) { s += String.fromCharCode(b); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+      function unb64(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var r = atob(s), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a; }
+      function show(msg, btn) { txt.textContent = msg; go.style.display = btn ? '' : 'none'; bar.classList.add('on'); }
+      function hide() { bar.classList.remove('on'); }
+      function getKey() { return key ? Promise.resolve(key) : fetch(EXEC + '?vapid=1&_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { key = j.key; return key; }); }
+      function sendSub(sub) {
+        var data = b64(new TextEncoder().encode(JSON.stringify(sub.toJSON ? sub.toJSON() : sub)));
+        return fetch(EXEC + '?pushsub=' + data + '&t=' + encodeURIComponent(token) + '&_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); })
+          .then(function (j) { if (!j || !j.ok) throw new Error((j && j.error) || 'Could not save'); ls('jamsa_push_at', String(Date.now())); ls('jamsa_push_who', token.slice(0, 8)); return j; });
+      }
+      if (can) navigator.serviceWorker.register('sw.js').then(function (r) { reg = r; }).catch(function () {});
+      function ready() { return reg ? Promise.resolve(reg) : navigator.serviceWorker.ready; }
+      function check(force) {
+        if (!token) return;
+        if (!can) { if (force) show(ios && !standalone ? 'Add JAMSA to your Home Screen, then open it from the icon to turn on notifications.' : 'This browser can’t get notifications.', false); return; }
+        if (Notification.permission === 'denied') { if (force) show('Notifications are blocked. Turn them on in Settings → Notifications → JAMSA.', false); return; }
+        ready().then(function (r) { return r.pushManager.getSubscription(); }).then(function (sub) {
+          if (!token) return;
+          if (sub && Notification.permission === 'granted') {
+            hide();
+            // keep the phone linked to whoever is logged in (re-sync weekly or after a different login)
+            var last = Number(ls('jamsa_push_at') || 0);
+            if (force || ls('jamsa_push_who') !== token.slice(0, 8) || Date.now() - last > 7 * 864e5) sendSub(sub).then(function () { if (force) { show('Notifications are on ✓', false); setTimeout(hide, 2500); } }).catch(function () {});
+            return;
+          }
+          var snooze = Number(ls('jamsa_push_snooze') || 0);
+          if (force || Date.now() > snooze) { getKey().catch(function () {}); show('🔔 Get event reminders + updates', true); }
+        }).catch(function () {});
+      }
+      go.addEventListener('click', function () {
+        // must be called right inside the tap
+        var p = Notification.requestPermission();
+        go.disabled = true; txt.textContent = 'Turning on…';
+        Promise.resolve(p).then(function (perm) {
+          if (perm !== 'granted') throw new Error('You didn’t allow notifications. You can turn them on in Settings → Notifications → JAMSA.');
+          return Promise.all([ready(), getKey()]);
+        }).then(function (x) {
+          return x[0].pushManager.getSubscription().then(function (old) { return old || x[0].pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(x[1]) }); });
+        }).then(sendSub).then(function () {
+          go.disabled = false; show('Notifications are on ✓', false); setTimeout(hide, 2500);
+        }).catch(function (e) { go.disabled = false; show(e.message || 'That didn’t work. Try again.', false); setTimeout(hide, 6000); });
+      });
+      document.getElementById('pushX').addEventListener('click', function () { ls('jamsa_push_snooze', String(Date.now() + 3 * 864e5)); hide(); });
+      window.addEventListener('message', function (e) {
+        if (!/^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|google\.com)$/.test(e.origin)) return;
+        var d = e.data || {};
+        if (d.caribsa === 'session' && d.token) { token = String(d.token); setTimeout(function () { check(false); }, 1500); }
+        else if (d.caribsa === 'showPush') { if (d.token) token = String(d.token); check(true); }
+        else if (d.caribsa === 'logout') { token = ''; hide(); }
+      });
+    })();
+  </script>
+</body>
+</html>
